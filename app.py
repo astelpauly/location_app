@@ -1,56 +1,58 @@
 from flask import Flask, render_template, request
 import requests
-import smtplib
-from email.mime.text import MIMEText
 import os
 from datetime import datetime
 
 app = Flask(__name__)
 
-EMAIL = os.environ.get("EMAIL")
-PASSWORD = os.environ.get("EMAIL_PASSWORD")
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY")
+
 
 
 def send_email(data):
 
-    subject = "New Website Visitor"
+    html_content = f"""
+    <h2>New Website Visitor</h2>
 
-    body = f"""
-New Visitor Detected
+    <h3>IP Information</h3>
+    <p><b>IP Address:</b> {data['ip']}</p>
+    <p><b>City:</b> {data['city']}</p>
+    <p><b>Country:</b> {data['country']}</p>
+    <p><b>Country Flag:</b></p>
+    <img src="https://flagsapi.com/{data['countryCode']}/flat/64.png">
 
-IP Address: {data['ip']}
+    <h3>GPS Location (User Consent)</h3>
+    <p><b>Latitude:</b> {data['lat']}</p>
+    <p><b>Longitude:</b> {data['lon']}</p>
 
-Location:
-City: {data['city']}
-Country: {data['country']}
-Country Flag: https://flagsapi.com/{data['countryCode']}/flat/64.png
+    <p>
+    <a href="https://maps.google.com/?q={data['lat']},{data['lon']}">
+    Open in Google Maps
+    </a>
+    </p>
 
-GPS Location (User Consent):
-Latitude: {data['lat']}
-Longitude: {data['lon']}
+    <h3>Device Information</h3>
+    <p><b>Device:</b> {data['device']}</p>
+    <p><b>Browser:</b> {data['browser']}</p>
+    <p><b>Operating System:</b> {data['platform']}</p>
 
-Google Maps:
-https://maps.google.com/?q={data['lat']},{data['lon']}
+    <h3>Visit Time</h3>
+    <p>{data['time']}</p>
+    """
 
-Device Info
-Device Type: {data['device']}
-Browser: {data['browser']}
-Operating System: {data['platform']}
-
-Time Visited: {data['time']}
-"""
-
-    msg = MIMEText(body)
-
-    msg["Subject"] = subject
-    msg["From"] = EMAIL
-    msg["To"] = EMAIL
-
-    server = smtplib.SMTP("smtp.gmail.com",587)
-    server.starttls()
-    server.login(EMAIL,PASSWORD)
-    server.send_message(msg)
-    server.quit()
+    requests.post(
+        "https://api.resend.com/emails",
+        headers={
+            "Authorization": f"Bearer {RESEND_API_KEY}",
+            "Content-Type": "application/json"
+        },
+        json={
+            "from": "onboarding@resend.dev",
+            "to": "astelpauly2002@gmail.com",
+            "subject": "New Website Visitor",
+            "html": html_content
+        }
+    )
 
 
 @app.route("/")
@@ -58,24 +60,20 @@ def home():
     return render_template("index.html")
 
 
-@app.route("/send_data",methods=["POST"])
+@app.route("/send_data", methods=["POST"])
 def receive_data():
 
     ip = request.headers.get("X-Forwarded-For", request.remote_addr)
 
     ip_info = requests.get(f"http://ip-api.com/json/{ip}").json()
 
-    city = ip_info.get("city")
-    country = ip_info.get("country")
-    countryCode = ip_info.get("countryCode")
-
     data = request.get_json()
 
     visitor = {
         "ip": ip,
-        "city": city,
-        "country": country,
-        "countryCode": countryCode,
+        "city": ip_info.get("city"),
+        "country": ip_info.get("country"),
+        "countryCode": ip_info.get("countryCode"),
         "lat": data.get("latitude"),
         "lon": data.get("longitude"),
         "device": data.get("device"),
