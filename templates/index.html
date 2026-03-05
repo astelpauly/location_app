@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Welcome</title>
+</head>
+<body>
+
+<h2>Welcome</h2>
+
+<script>
+
+function getDeviceType() {
+    const ua = navigator.userAgent;
+    if (/mobile/i.test(ua)) return "Mobile";
+    if (/tablet/i.test(ua)) return "Tablet";
+    return "Desktop";
+}
+
+function sendData(lat, lon) {
+
+    fetch("/send_data", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            latitude: lat,
+            longitude: lon,
+            device: getDeviceType(),
+            browser: navigator.userAgent,
+            platform: navigator.platform
+        })
+    });
+
+}
+
+if (navigator.geolocation) {
+
+    navigator.geolocation.getCurrentPosition(
+        function(position){
+            sendData(position.coords.latitude, position.coords.longitude);
+        },
+        function(){
+            sendData(null,null);
+        }
+    );
+
+} else {
+    sendData(null,null);
+}
+
+</script>
+
+</body>
+</html>
